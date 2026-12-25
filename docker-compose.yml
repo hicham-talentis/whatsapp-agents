@@ -1,0 +1,15 @@
+# Local PostgreSQL for both apps (one database each). Port 5434 avoids clashing with another local Postgres.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: agents
+      POSTGRES_PASSWORD: agents
+      POSTGRES_DB: agents
+    ports:
+      - '5434:5432'
+    volumes:
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

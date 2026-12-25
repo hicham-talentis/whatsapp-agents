@@ -1,0 +1,24 @@
+{
+  "name": "@agents/whatsapp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WhatsApp Cloud API: webhook parsing, signature check, sending text and documents, downloading media.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@swc/core": "1.16.22",
+    "@swc/jest": "0.2.39",
+    "@types/jest": "30.0.0",
+    "@types/node": "24.19.4",
+    "jest": "30.5.2",
+    "typescript": "6.0.3"
+  }
+}

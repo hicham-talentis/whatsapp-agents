@@ -1,0 +1,32 @@
+import { timingSafeEqual } from 'node:crypto';
+import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { CONFIG, type Config } from '../config';
+
+/** HTTP Basic auth for the doctor's page (user « medecin »). No password configured = page closed. */
+@Injectable()
+export class AdminAuthGuard implements CanActivate {
+  constructor(@Inject(CONFIG) private readonly config: Config) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest<Request>();
+    const res = context.switchToHttp().getResponse<Response>();
+    const password = this.config.DOCTOR_ADMIN_PASSWORD;
+    if (password && this.matches(req.headers.authorization, password)) return true;
+    res.setHeader('WWW-Authenticate', 'Basic realm="Cabinet", charset="UTF-8"');
+    res
+      .status(401)
+      .send(password ? 'Identifiants requis.' : 'Page fermée : définissez DOCTOR_ADMIN_PASSWORD.');
+    return false;
+  }
+
+  private matches(header: string | undefined, password: string) {
+    if (!header?.startsWith('Basic ')) return false;
+    const [user, ...rest] = Buffer.from(header.slice(6), 'base64').toString('utf8').split(':');
+    const given = Buffer.from(rest.join(':'));
+    const expected = Buffer.from(password);
+    return (
+      user === 'medecin' && given.length === expected.length && timingSafeEqual(given, expected)
+    );
+  }
+}

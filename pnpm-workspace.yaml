@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Packages allowed to run install scripts (Prisma downloads its engines, SWC its binary).
+allowBuilds:
+  '@parcel/watcher': true
+  '@prisma/engines': true
+  '@swc/core': true
+  esbuild: true
+  prisma: true

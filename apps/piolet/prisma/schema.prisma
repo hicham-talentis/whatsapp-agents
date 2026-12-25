@@ -1,0 +1,84 @@
+// Exercise 1: PIOLET catalog, WhatsApp conversations, versioned quotes and orders.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/infrastructure/generated"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Product {
+  ref            String   @id
+  name           String
+  areaM2         Float
+  unitPriceCents Int
+  /// Decremented only by a confirmed order, with a "stock >= pieces" condition.
+  stock          Int
+  updatedAt      DateTime @updatedAt
+}
+
+/// One WhatsApp thread = one customer number.
+model Conversation {
+  id        String   @id @default(uuid())
+  phone     String   @unique
+  createdAt DateTime @default(now())
+  turns     Turn[]
+  quotes    Quote[]
+}
+
+model Turn {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  text           String
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+enum QuoteStatus {
+  ACTIVE
+  SUPERSEDED
+  CONFIRMED
+  CANCELLED
+}
+
+/// Quotes are numbered per conversation; a new one supersedes the active one.
+model Quote {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  number         Int
+  status         QuoteStatus  @default(ACTIVE)
+  /// Computed lines (ref, pieces, unit price, totals): what the customer saw, frozen.
+  lines          Json
+  totalCents     Int
+  validUntil     DateTime
+  createdAt      DateTime     @default(now())
+  order          Order?
+
+  @@unique([conversationId, number])
+  @@index([conversationId, status])
+}
+
+model Order {
+  seq        Int      @id @default(autoincrement())
+  id         String   @unique @default(uuid())
+  /// A quote becomes at most one order.
+  quoteId    String   @unique
+  quote      Quote    @relation(fields: [quoteId], references: [id])
+  totalCents Int
+  createdAt  DateTime @default(now())
+}
+
+/// Meta's message ids: a message delivered twice is handled once.
+model InboundMessage {
+  id        String   @id
+  fromPhone String
+  type      String
+  createdAt DateTime @default(now())
+}

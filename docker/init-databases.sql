@@ -1,0 +1,4 @@
+CREATE DATABASE piolet;
+CREATE DATABASE doctor;
+CREATE DATABASE piolet_test;
+CREATE DATABASE doctor_test;

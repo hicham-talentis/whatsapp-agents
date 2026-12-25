@@ -1,0 +1,105 @@
+// Exercise 2: the doctor's WhatsApp number, patients, authorized prescriptions and every delivery.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/infrastructure/generated"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// One row (id = 1): what the doctor edits in the admin page, no code change needed.
+model Settings {
+  id            Int      @id @default(1)
+  doctorName    String
+  /// Meta's id of the business number that receives the results and sends the prescriptions.
+  phoneNumberId String
+  /// Same number as shown to patients (+212…), for the admin page.
+  displayPhone  String
+  /// Optional: the doctor's own WhatsApp, warned when a message needs a human look.
+  alertPhone    String?
+  updatedAt     DateTime @updatedAt
+}
+
+model Patient {
+  id            String         @id @default(uuid())
+  /// Identifier printed on the lab result (P01…): checked against the sender before any send.
+  ref           String         @unique
+  fullName      String
+  /// WhatsApp id (digits with country code). One number = one patient: no guess possible.
+  phone         String         @unique
+  createdAt     DateTime       @default(now())
+  prescriptions Prescription[]
+}
+
+model Prescription {
+  id           String    @id @default(uuid())
+  patientId    String
+  patient      Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  filename     String
+  bytes        Bytes
+  sha256       String
+  /// Only an authorized prescription can leave. Null = prepared but not yet authorized.
+  authorizedAt DateTime?
+  createdAt    DateTime  @default(now())
+  delivery     Delivery?
+
+  @@index([patientId])
+}
+
+enum InboundStatus {
+  RECEIVED
+  PROCESSED
+  REJECTED
+  NEEDS_REVIEW
+}
+
+/// Every WhatsApp message received, keyed by Meta's id: a message Meta sends twice is handled once.
+model InboundMessage {
+  id          String        @id
+  fromPhone   String
+  type        String
+  status      InboundStatus @default(RECEIVED)
+  reason      String?
+  patientId   String?
+  mediaSha256 String?
+  receivedAt  DateTime
+  createdAt   DateTime      @default(now())
+
+  @@index([status])
+  @@index([patientId, mediaSha256])
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  UNKNOWN
+}
+
+/// A prescription leaves at most once: the unique key on prescriptionId is the guarantee.
+model Delivery {
+  id                String         @id @default(uuid())
+  prescriptionId    String         @unique
+  prescription      Prescription   @relation(fields: [prescriptionId], references: [id], onDelete: Restrict)
+  patientId         String
+  inboundMessageId  String
+  toPhone           String
+  status            DeliveryStatus @default(PENDING)
+  whatsappMessageId String?
+  error             String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+}
+
+model AuditEvent {
+  id        String   @id @default(uuid())
+  at        DateTime @default(now())
+  kind      String
+  detail    String
+  patientId String?
+
+  @@index([at])
+}
