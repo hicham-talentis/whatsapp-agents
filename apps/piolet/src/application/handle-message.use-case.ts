@@ -84,8 +84,6 @@ export class HandleCustomerMessage {
         await say(texts.voiceFailed);
         return 'voice_failed';
       }
-      // Show what was understood: the customer can correct a misheard quantity before validating.
-      await say(texts.heard(text));
     }
     if (!text) {
       await say(texts.unsupported);
@@ -94,6 +92,8 @@ export class HandleCustomerMessage {
 
     const turns = await this.repo.recentTurns(conversation.id, 12);
     await this.repo.addTurn(conversation.id, 'customer', text);
+    // Show what was understood: the customer can correct a misheard quantity before validating.
+    if (msg.type === 'audio') await say(texts.heard(text));
 
     const commitment = readCommitment(text);
     if (commitment?.kind === 'cancel') return this.cancel(conversation.id, say);

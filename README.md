@@ -156,7 +156,7 @@ L'agent dispose de trois outils : `propose_quote`, `ask_customer` et `reply`.
 
 - **Signature** : la signature `X-Hub-Signature-256` est vérifiée sur le corps brut.
 - **Bon numéro** : le message doit être adressé au numéro du médecin (`phone_number_id`).
-- **Expéditeur** : il est identifié par une correspondance exacte de son numéro, normalisé, avec un patient. Un numéro inconnu ne reçoit rien et le médecin est alerté.
+- **Expéditeur** : il est identifié par une correspondance exacte de son numéro, normalisé, avec un patient. Un numéro inconnu ne reçoit aucun document, seulement un message qui l'invite à contacter le secrétariat, et le médecin est alerté.
 - **Contrôle du PDF** : le fichier doit être un vrai PDF (octets de signature). L'identifiant patient lu dans le PDF (« P01 ») doit être celui de l'expéditeur. S'il manque, s'il est ambigu ou s'il ne correspond pas, le message passe « à vérifier » : rien ne part et le médecin est alerté.
 - **Ordonnances** : seules celles que le médecin a autorisées partent.
 - **Envoi unique** : il y a au plus une livraison par ordonnance (clé unique). Les doublons de webhook, les renvois du même bilan et les messages simultanés ne produisent qu'un envoi.

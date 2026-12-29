@@ -65,7 +65,7 @@ a:hover { color: var(--charcoal); }
 .badge-danger { background: var(--red-bg); color: var(--red); box-shadow: none; }
 
 /* molecules */
-.field { display: grid; gap: 6px; min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 .field .hint { font-size: 12px; color: var(--stone); }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: start; }
 /* The submit cell lines up with the inputs, under the label row. */

@@ -242,6 +242,13 @@ describe('PIOLET, voice notes', () => {
     const [heard, quote] = t.whatsapp.texts();
     expect(heard).toBe('🎙️ J’ai compris : « Il me faut sept mètres carrés de plaques standard »');
     expect(quote).toMatch(/^Devis 1\./);
+    // In the thread: the customer's words first, then PIOLET's two answers.
+    const { id } = await t.repo.conversationFor(CUSTOMER);
+    expect((await t.repo.recentTurns(id, 10)).map((x) => x.role)).toEqual([
+      'customer',
+      'assistant',
+      'assistant',
+    ]);
   });
 
   it('a validation said out loud works like a written one', async () => {
