@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { maskPhone, type InboundMessage, type WhatsAppClient } from '@agents/whatsapp';
-import { readCommitment } from '../domain/intents';
+import { isVagueYes, readCommitment } from '../domain/intents';
 import { confirmedText, lineErrorsText, quoteText, texts } from '../domain/messages';
 import { OrderAssistant } from './order-assistant';
 import { PioletRepository, SpeechToText } from './ports';
@@ -99,6 +99,16 @@ export class HandleCustomerMessage {
     if (commitment?.kind === 'cancel') return this.cancel(conversation.id, say);
     if (commitment?.kind === 'validate')
       return this.confirm(conversation.id, commitment.number, say, msg.from);
+
+    if (commitment?.kind === 'unclear') {
+      const quote = await this.repo.activeQuote(conversation.id);
+      await say(quote ? texts.unclear(quote.number) : texts.noQuote);
+      return quote ? 'confirm_refused' : 'no_quote';
+    }
+    // « oui » right after a quote: ask for the exact phrase. After a question, it answers the question.
+    const lastAnswer = turns.filter((x) => x.role === 'assistant').at(-1)?.text ?? '';
+    if (isVagueYes(text) && lastAnswer.includes('« Je valide le devis'))
+      return this.confirm(conversation.id, null, say, msg.from);
 
     const [catalog, active] = await Promise.all([
       this.repo.catalog(),

@@ -108,6 +108,7 @@ describe('PIOLET, the journey of the brief', () => {
     const prompt = model.calls[1]![0]!;
     expect(prompt.content).not.toMatch(/€|9,20|14,80/);
     expect(prompt.content).toContain('Devis en cours : devis 1 (3 × STD)');
+    expect(JSON.stringify(model.calls)).not.toMatch(/\d €|9,20|27,60/);
   });
 });
 
@@ -123,6 +124,35 @@ describe('PIOLET, guardrails', () => {
     expect(await t.send('ok je valide')).toBe('confirm_refused');
     expect(t.last()).toContain('« Je valide le devis 2 »');
     expect(await t.stock('HYD')).toBe(12);
+  });
+
+  it.each([
+    'Je ne valide pas le devis 1',
+    'Est-ce que je valide le devis 1 ?',
+    'Je valide le devis 1 si vous livrez demain',
+    'oui',
+    'ok merci',
+  ])('orders nothing on %p, then accepts the exact phrase', async (text) => {
+    const t = await setup();
+    await t.send('5 plaques hydrofuges grand format');
+    expect(await t.send(text)).toBe('confirm_refused');
+    expect(t.last()).toContain('« Je valide le devis 1 »');
+    expect(await t.stock('HYD')).toBe(12);
+    expect(await t.send('Je valide le devis 1')).toBe('confirmed');
+  });
+
+  it('« oui » after a question goes to the model, not to the order', async () => {
+    const model = new ScriptedModel([
+      { toolCalls: [tool('ask_customer', { text: 'Voulez-vous 12 plaques HYD ?' })] },
+      {
+        toolCalls: [
+          tool('propose_quote', { items: [{ ref: 'HYD', quantity: 12, unit: 'piece' }] }),
+        ],
+      },
+    ]);
+    const t = await setup({ model });
+    expect(await t.send('20 plaques hydrofuges grand format')).toBe('question');
+    expect(await t.send('oui')).toBe('quote');
   });
 
   it('confirms once: a second validation or a replayed webhook changes nothing', async () => {
@@ -186,6 +216,7 @@ describe('PIOLET, guardrails', () => {
   it('drops a price written by the model and falls back when the model fails', async () => {
     const model = new ScriptedModel([
       { toolCalls: [tool('reply', { text: 'La plaque standard coûte 5 € seulement !' })] },
+      { toolCalls: [tool('reply', { text: 'Elle coûte neuf euros vingt.' }, 'r1')] },
       { toolCalls: [tool('reply', { text: 'Bonjour ! Que vous faut-il ?' }, 'r2')] },
     ]);
     const t = await setup({ model });

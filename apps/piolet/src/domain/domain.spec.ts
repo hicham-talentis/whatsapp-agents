@@ -1,6 +1,6 @@
 import { buildLines, euros, INITIAL_CATALOG, piecesFor } from './catalog';
 import { parseRequest, readCommitment, readNumber } from './intents';
-import { confirmedText, quoteText } from './messages';
+import { confirmedText, quoteText, withoutPrices } from './messages';
 
 const STD = INITIAL_CATALOG[0]!;
 const MINI = INITIAL_CATALOG[2]!;
@@ -55,6 +55,12 @@ describe('intents', () => {
     expect(readNumber('sept')).toBe(7);
     expect(readNumber('vingt-cinq')).toBe(25);
     expect(readNumber('vingt et un')).toBe(21);
+    expect(readNumber('soixante et onze')).toBe(71);
+    expect(readNumber('quatre-vingt')).toBe(80);
+    expect(readNumber('quatre-vingt-dix-sept')).toBe(97);
+    expect(readNumber('deux cents')).toBe(200);
+    expect(readNumber('cent quatre-vingt-un')).toBe(181);
+    expect(readNumber('deux trois')).toBeNull();
   });
 
   it.each([
@@ -66,6 +72,20 @@ describe('intents', () => {
     ['annulez la commande svp', { kind: 'cancel' }],
     ['Non, finalement cinq plaques hydrofuges grand format', null],
     ['oui', null],
+    [
+      'Bonjour, c’est bon, je valide le devis 2 s’il vous plaît. Merci !',
+      { kind: 'validate', number: 2 },
+    ],
+    ['Devis 2 validé', { kind: 'validate', number: 2 }],
+    ['Je ne valide pas le devis 2', { kind: 'unclear' }],
+    ['je valide pas le devis 2', { kind: 'unclear' }],
+    ['Est-ce que je valide le devis 2 ?', { kind: 'unclear' }],
+    ['Je valide le devis 2 si vous livrez demain', { kind: 'unclear' }],
+    ['Je valide le devis 1 et le devis 2', { kind: 'unclear' }],
+    ['Je validerai le devis 2 demain', null],
+    ['Je ne valide pas, je veux 3 plaques standard', null],
+    ['Je ne veux pas annuler le devis 2', { kind: 'unclear' }],
+    ['Annuler, je n’en veux pas', { kind: 'cancel' }],
   ])('commitment in %p', (text, expected) => {
     expect(readCommitment(text)).toEqual(expected);
   });
@@ -92,6 +112,17 @@ describe('intents', () => {
 });
 
 describe('messages', () => {
+  it('removes every amount from a sent text', () => {
+    const built = buildLines([{ ref: 'STD', quantity: 100, unit: 'm2' }], INITIAL_CATALOG);
+    if (!built.ok) throw new Error('unexpected');
+    const quote = { number: 1, supersedes: null, lines: built.lines };
+    const text = withoutPrices(quoteText({ ...quote, totalCents: 123_450 }));
+    expect(text).not.toMatch(/€|9,20|234/);
+    expect(text).toContain('34 pièces, soit 102 m² pour 100 m² demandés');
+    const confirmed = confirmedText({ orderNumber: 'CMD-0001', quoteNumber: 2, totalCents: 7400 });
+    expect(withoutPrices(confirmed)).not.toMatch(/€|74/);
+  });
+
   it('writes the quote in the format of the brief', () => {
     const built = buildLines([{ ref: 'HYD', quantity: 5, unit: 'piece' }], INITIAL_CATALOG);
     if (!built.ok) throw new Error('unexpected');

@@ -44,7 +44,7 @@ Sans les deux variables `*_TEST_DATABASE_URL`, les suites PostgreSQL sont ignor�
 | ------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/whatsapp` | 13    | Lecture du webhook Meta, signature HMAC, numéros, faux client                                                                                                                       |
 | `packages/ui`       | 1     | Échappement du rendu serveur                                                                                                                                                        |
-| `apps/piolet`       | 43    | Catalogue et arrondi, lecture des intentions, format du devis, parcours de l'énoncé avec et sans LLM, garde-fous, notes vocales, webhook HTTP, PostgreSQL (réservation concurrente) |
+| `apps/piolet`       | 63    | Catalogue et arrondi, lecture des intentions, format du devis, parcours de l'énoncé avec et sans LLM, garde-fous, notes vocales, webhook HTTP, PostgreSQL (réservation concurrente) |
 | `apps/doctor`       | 22    | Identification, contrôle de l'identifiant patient dans le PDF, envoi unique, erreurs Meta, webhook HTTP, PostgreSQL (envoi unique en concurrence)                                   |
 
 **Démo locale sans WhatsApp** (testée dans Chrome à 1440 px et 390 px) :
@@ -143,9 +143,9 @@ L'agent dispose de trois outils : `propose_quote`, `ask_customer` et `reply`.
 
 **Le code** fait tout le reste :
 
-- **Calcul** : le nombre de plaques, arrondi au-dessus (7 m² → 3 plaques STD = 9 m²), les prix, le total et la vérification du stock. Le modèle ne voit jamais les prix. Un texte libre du modèle qui contient un prix est rejeté.
+- **Calcul** : le nombre de plaques, arrondi au-dessus (7 m² → 3 plaques STD = 9 m²), les prix, le total et la vérification du stock. Le modèle ne reçoit pas les prix : ils sont absents de ses consignes et retirés de l'historique. Un texte libre du modèle qui parle d'euros, en chiffres ou en lettres, est rejeté.
 - **Arguments** : ils sont validés par zod. Une erreur (produit inconnu, quantité invalide, stock insuffisant) est renvoyée au modèle, jamais au client. Le modèle a au plus 3 tours.
-- **Validation et annulation** : elles sont lues de façon déterministe (« Je valide le devis 2 », dit ou écrit), sans passer par le modèle. Une hallucination ne peut donc pas passer commande. Un « oui » ou un « ok » vague reçoit en réponse la phrase exacte à utiliser.
+- **Validation et annulation** : elles sont lues de façon déterministe (« Je valide le devis 2 », dit ou écrit), sans passer par le modèle. Une hallucination ne peut donc pas passer commande. Juste après un devis, un « oui » ou un « ok » vague reçoit en réponse la phrase exacte à utiliser. Une négation, une question ou une condition (« Je ne valide pas le devis 2 ») ne commande rien : dans le doute, l'assistant redemande.
 - **Refus** : un devis remplacé, inconnu ou expiré (24 h, configurable) est refusé.
 - **Réservation atomique** : le devis passe de ACTIVE à CONFIRMED, puis le stock est décrémenté sous condition `stock >= pièces`, et la commande `CMD-0001` est créée. C'est tout ou rien : si le stock a baissé entre-temps, rien n'est réservé et le client est prévenu. Deux validations simultanées ne réservent qu'une fois.
 - **Ordre et doublons** : les messages d'un même client sont traités dans l'ordre. Un webhook rejoué par Meta est ignoré grâce à l'id du message.

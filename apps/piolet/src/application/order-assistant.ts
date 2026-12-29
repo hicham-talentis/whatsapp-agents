@@ -2,7 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { z } from 'zod';
 import { buildLines, m2, type Product, type QuoteLine } from '../domain/catalog';
 import { parseRequest } from '../domain/intents';
-import { lineErrorsText, texts } from '../domain/messages';
+import { lineErrorsText, texts, withoutPrices } from '../domain/messages';
 import { LanguageModel, type ChatMessage, type Quote, type ToolSpec, type Turn } from './ports';
 
 /** What the assistant decided. The use case carries it out; the assistant itself changes nothing. */
@@ -95,14 +95,14 @@ Règles :
 6. Pour le reste, appelle reply avec un message court. N’écris jamais de prix.`;
 }
 
-/** Any euro sign, or a number followed by "eur"/"euros": the model never states a price. */
-const PRICE = /€|\d+(?:[.,]\d+)?\s?(?:eur|euros?)\b/i;
+/** Any mention of euros or cents, in digits or in words: the model never states a price. */
+const PRICE = /€|(?<![a-zà-ÿ])(?:eur|euros?|centimes?)(?![a-zà-ÿ])/i;
 
 /**
  * The agent part: reads free text (typed or transcribed), decides between a quote, a question
  * or a short answer, through tools. Guardrails around it:
  * - tool arguments are validated (zod) and the quote is computed by code from the catalog;
- * - no price can come from the model (prices are not in its prompt, free text with a price is dropped);
+ * - no price can come from the model (removed from its prompt and history, free text with a price is dropped);
  * - at most 3 rounds, then a fixed answer; without a model, a rule-based reader takes over.
  */
 @Injectable()
@@ -143,7 +143,7 @@ export class OrderAssistant {
       ...input.turns.map((t): ChatMessage =>
         t.role === 'customer'
           ? { role: 'user', content: t.text }
-          : { role: 'assistant', content: t.text },
+          : { role: 'assistant', content: withoutPrices(t.text) },
       ),
       { role: 'user', content: input.text },
     ];

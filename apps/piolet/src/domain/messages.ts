@@ -38,6 +38,16 @@ export function confirmedText(o: {
   return `Votre commande est confirmée ! Commande ${o.orderNumber} (devis ${o.quoteNumber}), total ${euros(o.totalCents)}. Le matériel est réservé à votre nom.`;
 }
 
+/** A sent text without its amounts: the model gets the history, never the prices. */
+export function withoutPrices(text: string): string {
+  const amount = String.raw`\d[\d ]*,\d{2} €`;
+  return text
+    .replace(new RegExp(` à ${amount} chacune`, 'g'), '')
+    .replace(new RegExp(`\n?Total à payer ${amount}\.`, 'g'), '')
+    .replace(new RegExp(`, total ${amount}`, 'g'), '')
+    .replace(new RegExp(amount, 'g'), '…');
+}
+
 export function lineErrorsText(errors: LineError[]): string {
   return errors
     .map((e) => {
@@ -66,6 +76,8 @@ export const texts = {
     'Il n’y a pas de devis en cours. Dites-moi ce qu’il vous faut, par exemple « 7 m² de plaques standard ».',
   sayExact: (n: number) =>
     `Pour confirmer, écrivez ou dites exactement « Je valide le devis ${n} ».`,
+  unclear: (n: number) =>
+    `Je n’ai rien commandé ni annulé. Pour confirmer, écrivez ou dites exactement « Je valide le devis ${n} ». Vous pouvez aussi modifier la demande ou répondre « Annuler ».`,
   superseded: (old: number, current: number) =>
     `Le devis ${old} a été remplacé par le devis ${current}. Pour commander, écrivez ou dites « Je valide le devis ${current} ».`,
   unknownQuote: (n: number, current: number) =>

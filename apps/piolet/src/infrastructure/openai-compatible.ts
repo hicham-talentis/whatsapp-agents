@@ -20,19 +20,13 @@ export class OpenAiCompatibleModel extends LanguageModel {
   }
 
   async chat(input: { messages: ChatMessage[]; tools: ToolSpec[] }) {
-    const res = await fetch(`${this.o.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${this.o.apiKey}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: this.o.model,
-        messages: input.messages,
-        tools: input.tools,
-        tool_choice: 'required',
-        parallel_tool_calls: false,
-        temperature: 0,
-      }),
-      signal: AbortSignal.timeout(this.o.timeoutMs ?? 20_000),
-    });
+    let res = await this.request(input, 'required');
+    if (res.status === 400) {
+      const error = await res.text();
+      if (!error.includes('tool_use_failed')) throw new Error(`LLM 400: ${error.slice(0, 200)}`);
+      // The model answered in plain text although a tool was required: accept its text this time.
+      res = await this.request(input, 'auto');
+    }
     if (!res.ok) throw new Error(`LLM ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const json = (await res.json()) as {
       choices: {
@@ -49,6 +43,25 @@ export class OpenAiCompatibleModel extends LanguageModel {
       arguments: c.function.arguments,
     }));
     return { content: message?.content ?? null, toolCalls };
+  }
+
+  private request(
+    input: { messages: ChatMessage[]; tools: ToolSpec[] },
+    toolChoice: 'required' | 'auto',
+  ) {
+    return fetch(`${this.o.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${this.o.apiKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: this.o.model,
+        messages: input.messages,
+        tools: input.tools,
+        tool_choice: toolChoice,
+        parallel_tool_calls: false,
+        temperature: 0,
+      }),
+      signal: AbortSignal.timeout(this.o.timeoutMs ?? 20_000),
+    });
   }
 }
 
