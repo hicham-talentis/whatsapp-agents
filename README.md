@@ -27,8 +27,8 @@ pnpm install
 docker compose up -d                       # PostgreSQL 17 sur le port 5434 : bases piolet, doctor, piolet_test, doctor_test
 
 pnpm format:check                          # Prettier, propre
+pnpm build                                 # avant le typecheck : les apps lisent les types compilés des paquets
 pnpm typecheck                             # 4 paquets, 0 erreur
-pnpm build
 
 # Migrations des bases de test, puis tous les tests, y compris les suites PostgreSQL
 PIOLET_DATABASE_URL=postgresql://agents:agents@localhost:5434/piolet_test pnpm --filter @agents/piolet exec prisma migrate deploy
@@ -112,7 +112,7 @@ Le job `deploy` de la CI construit les images, les pousse dans Artifact Registry
 Le fichier est réel : [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 - **Déclencheurs** : chaque pull request, chaque push sur `main`, et le lancement manuel.
-- **`checks`** : installation figée, Prettier, typecheck, migrations sur un service PostgreSQL, tous les tests (y compris les suites PostgreSQL), build.
+- **`checks`** : installation figée, Prettier, build, typecheck, migrations sur un service PostgreSQL, tous les tests (y compris les suites PostgreSQL).
 - **`infra`**, en parallèle de `checks` : `terraform fmt -check`, `init -backend=false` et `validate`.
 - **`images`** (matrice piolet / doctor) : dépend de `checks` et `infra`, construit l'image et vérifie que `/health` répond.
 - **`deploy`** : dépend de `images` et ne tourne que sur `main` quand GCP est configuré. Il s'authentifie par Workload Identity Federation (aucune clé stockée), migre puis déploie.
