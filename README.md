@@ -43,9 +43,20 @@ Sans les deux variables `*_TEST_DATABASE_URL`, les suites PostgreSQL sont ignor�
 | Paquet              | Tests | Ce qu'ils couvrent                                                                                                                                                                  |
 | ------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/whatsapp` | 13    | Lecture du webhook Meta, signature HMAC, numéros, faux client                                                                                                                       |
-| `packages/ui`       | 1     | Échappement du rendu serveur                                                                                                                                                        |
-| `apps/piolet`       | 63    | Catalogue et arrondi, lecture des intentions, format du devis, parcours de l'énoncé avec et sans LLM, garde-fous, notes vocales, webhook HTTP, PostgreSQL (réservation concurrente) |
-| `apps/doctor`       | 22    | Identification, contrôle de l'identifiant patient dans le PDF, envoi unique, erreurs Meta, webhook HTTP, PostgreSQL (envoi unique en concurrence)                                   |
+| `packages/ui`       | 2     | Échappement du rendu serveur                                                                                                                                                        |
+| `apps/piolet`       | 67    | Catalogue et arrondi, lecture des intentions, format du devis, parcours de l'énoncé avec et sans LLM, garde-fous, notes vocales, webhook HTTP, PostgreSQL (réservation concurrente) |
+| `apps/doctor`       | 25    | Identification, contrôle de l'identifiant patient dans le PDF, envoi unique, erreurs Meta, webhook HTTP, PostgreSQL (envoi unique en concurrence)                                   |
+
+**PIOLET en trois commandes** (Docker lancé) :
+
+```bash
+cp .env.example .env        # une seule fois ; ajouter LLM_API_KEY pour l'IA et les notes vocales
+pnpm install                # une seule fois : dépendances
+pnpm piolet:setup           # une seule fois, ou après un changement du code : base, compilation, tables
+pnpm piolet:start           # lance PIOLET : http://localhost:3001/admin (Ctrl + C pour arrêter)
+
+pnpm piolet:clear-chats     # vide les discussions simulées ; garde le stock, les vocaux et les commandes
+```
 
 **Démo locale sans WhatsApp** (testée dans Chrome à 1440 px et 390 px) :
 

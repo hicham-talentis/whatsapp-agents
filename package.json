@@ -11,6 +11,9 @@
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "piolet:setup": "docker compose up -d --wait postgres && pnpm --filter \"@agents/piolet...\" build && pnpm --filter @agents/piolet db:migrate",
+    "piolet:start": "docker compose up -d --wait postgres && pnpm --filter @agents/piolet start",
+    "piolet:clear-chats": "docker compose up -d --wait postgres && pnpm --filter @agents/piolet db:clear-chats",
     "db:up": "docker compose up -d postgres",
     "db:migrate": "pnpm -r db:migrate"
   },

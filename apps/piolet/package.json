@@ -11,7 +11,7 @@
     "test": "prisma generate && NODE_OPTIONS=--experimental-vm-modules jest",
     "voices:generate": "node scripts/generate-voices.mjs",
     "db:migrate": "prisma migrate deploy",
-    "db:seed": "node dist/seed.js"
+    "db:clear-chats": "node dist/clear-chats.js"
   },
   "dependencies": {
     "@agents/ui": "workspace:*",
