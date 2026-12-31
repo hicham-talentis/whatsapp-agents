@@ -23,8 +23,17 @@ const schema = z
     LLM_MODEL: z.string().default('openai/gpt-oss-120b'),
     STT_MODEL: z.string().default('whisper-large-v3-turbo'),
     PIOLET_ADMIN_PASSWORD: z.string().min(8).optional(),
+    /** Local demo only: no login on the admin page, for this computer, in fake mode. */
+    ADMIN_WITHOUT_LOGIN: z.enum(['true', 'false']).default('false'),
   })
   .superRefine((env, ctx) => {
+    if (env.ADMIN_WITHOUT_LOGIN === 'true' && env.WHATSAPP_MODE !== 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ADMIN_WITHOUT_LOGIN'],
+        message: 'only allowed with WHATSAPP_MODE=fake',
+      });
+    }
     if (env.PIOLET_STORAGE === 'postgres' && !env.PIOLET_DATABASE_URL) {
       ctx.addIssue({
         code: 'custom',

@@ -4,6 +4,11 @@ import { Eyebrow } from '../atoms/text';
 import { Flash } from '../molecules/flash';
 import { styles } from '../styles';
 
+/** The wordmark's triangle, inline: no extra request, no 404 on /favicon.ico. */
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 2 15 14H1z" fill="#171717"/></svg>',
+)}`;
+
 /** Page frame: head, sticky top bar, centered column, page title and flash message. */
 export function PageShell({
   product,
@@ -28,6 +33,7 @@ export function PageShell({
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{`${title} · ${product}`}</title>
+        <link rel="icon" href={FAVICON} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link

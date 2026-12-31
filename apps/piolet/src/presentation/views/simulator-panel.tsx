@@ -1,4 +1,12 @@
-import { Button, Card, ChatThread, Field, FileInput, PostButton } from '@agents/ui';
+import {
+  Button,
+  Card,
+  ChatThread,
+  Field,
+  FileInput,
+  PostButton,
+  TypingIndicator,
+} from '@agents/ui';
 import type { Turn } from '../../application/ports';
 import { VOICE_NOTES } from '../../domain/voice-notes';
 import { fmt } from './format';
@@ -7,6 +15,8 @@ export interface SimulatorData {
   phone: string;
   turns: Turn[];
   voice: boolean;
+  /** What worked on each answer, for the turns simulated since the server started. */
+  notes: (string | undefined)[];
 }
 
 /** The spec's journey, one click each. */
@@ -38,6 +48,7 @@ export function SimulatorPanel({ sim }: { sim: SimulatorData }) {
           direction: t.role === 'customer' ? 'in' : 'out',
           text: t.text,
           meta: `${t.role === 'customer' ? 'Client' : 'PIOLET'} · ${fmt(t.at)}`,
+          note: sim.notes[i],
         }))}
       />
       <div className="chips" aria-label="Phrases du parcours">
@@ -94,6 +105,7 @@ export function SimulatorPanel({ sim }: { sim: SimulatorData }) {
           <Button>Envoyer</Button>
         </div>
       </form>
+      <TypingIndicator label="PIOLET réfléchit" />
     </Card>
   );
 }

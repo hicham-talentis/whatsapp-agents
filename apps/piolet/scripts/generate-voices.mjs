@@ -9,8 +9,8 @@ import voiceNotes from '../dist/domain/voice-notes.js';
 
 const key = process.env.ELEVENLABS_API_KEY;
 if (!key) throw new Error('ELEVENLABS_API_KEY is required');
-// « Marcel », a French conversational voice from the ElevenLabs voice library.
-const voice = process.env.ELEVENLABS_VOICE_ID ?? 'kENkNtk0xyzG09WW40xE';
+// « Maxime », a French conversational voice from the ElevenLabs voice library.
+const voice = process.env.ELEVENLABS_VOICE_ID ?? '5Qfm4RqcAer0xoyWtoHC';
 
 const dir = new URL('../fixtures/voice/', import.meta.url);
 await mkdir(dir, { recursive: true });
@@ -18,12 +18,12 @@ await mkdir(dir, { recursive: true });
 await Promise.all(
   voiceNotes.VOICE_NOTES.map(async ({ id, text }) => {
     const res = await fetch(
-      // Ogg/Opus: the format of real WhatsApp voice notes.
-      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=opus_48000_32`,
+      // Ogg/Opus, as real WhatsApp voice notes, at 128 kbit/s for a clean playback in the demo.
+      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=opus_48000_128`,
       {
         method: 'POST',
         headers: { 'xi-api-key': key, 'content-type': 'application/json' },
-        body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2' }),
+        body: JSON.stringify({ text, model_id: 'eleven_v4', language_code: 'fr' }),
         signal: AbortSignal.timeout(60_000),
       },
     );

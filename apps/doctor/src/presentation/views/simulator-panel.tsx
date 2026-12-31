@@ -1,10 +1,10 @@
-import { Button, Card, ChatThread, Field, Select } from '@agents/ui';
+import { Button, Card, ChatThread, Field, Select, TypingIndicator } from '@agents/ui';
 import { maskPhone } from '@agents/whatsapp';
 import type { PatientView } from '../../application/ports';
 
 export interface SimulatorData {
   fixtures: string[];
-  outbox: { id: string; to: string; text: string }[];
+  outbox: { id: string; to: string; text: string; note: string | undefined }[];
 }
 
 /** Fake mode only: plays the patient, through the same logic as real WhatsApp messages. */
@@ -54,9 +54,11 @@ export function SimulatorPanel({ sim, patients }: { sim: SimulatorData; patients
             direction: 'out',
             text: m.text,
             meta: `→ ${maskPhone(m.to)}`,
+            note: m.note,
           }))}
         />
       </div>
+      <TypingIndicator label="Le cabinet vérifie" defaultText="Bonjour" />
     </Card>
   );
 }

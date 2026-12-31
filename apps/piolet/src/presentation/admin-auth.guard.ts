@@ -3,6 +3,8 @@ import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@ne
 import type { Request, Response } from 'express';
 import { CONFIG, type Config } from '../config';
 
+const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
 /** HTTP Basic auth for the PIOLET back office (user « piolet »). No password configured = page closed. */
 @Injectable()
 export class AdminAuthGuard implements CanActivate {
@@ -11,6 +13,9 @@ export class AdminAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
     const res = context.switchToHttp().getResponse<Response>();
+    // The config refuses this option outside fake mode.
+    if (this.config.ADMIN_WITHOUT_LOGIN === 'true' && LOCAL.has(req.socket.remoteAddress ?? ''))
+      return true;
     const password = this.config.PIOLET_ADMIN_PASSWORD;
     if (password && this.matches(req.headers.authorization, password)) return true;
     res.setHeader('WWW-Authenticate', 'Basic realm="PIOLET", charset="UTF-8"');

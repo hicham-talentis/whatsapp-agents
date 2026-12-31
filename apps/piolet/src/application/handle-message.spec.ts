@@ -9,6 +9,7 @@ import {
   type ChatMessage,
   type ToolCall,
   type ToolSpec,
+  type Trace,
 } from './ports';
 
 const NUMBER_ID = '111';
@@ -292,5 +293,32 @@ describe('PIOLET, voice notes', () => {
     const t = await setup({ speech: new FakeSpeech(new Error('down')) });
     expect(await voice(t)).toBe('voice_failed');
     expect(t.last()).toContain('note vocale');
+  });
+});
+
+describe('PIOLET, trace of an answer', () => {
+  const message = (text: string) =>
+    parseWebhook(textWebhook({ from: CUSTOMER, phoneNumberId: NUMBER_ID, text })).messages[0]!;
+
+  it('names the model when it answered, and nothing when the code decided alone', async () => {
+    const model = new ScriptedModel([
+      {
+        toolCalls: [tool('propose_quote', { items: [{ ref: 'STD', quantity: 3, unit: 'piece' }] })],
+      },
+    ]);
+    const t = await setup({ model });
+    const quote: Trace = {};
+    await t.handler.execute(message('trois plaques standard'), quote);
+    expect(quote).toEqual({ model: { ms: expect.any(Number), tools: ['propose_quote'] } });
+    const order: Trace = {};
+    expect(await t.handler.execute(message('Je valide le devis 1'), order)).toBe('confirmed');
+    expect(order).toEqual({});
+  });
+
+  it('does not credit the model when it failed', async () => {
+    const t = await setup({ model: new ScriptedModel([]) });
+    const trace: Trace = {};
+    expect(await t.handler.execute(message('5 plaques standard'), trace)).toBe('quote');
+    expect(trace).toEqual({ modelFailed: true });
   });
 });

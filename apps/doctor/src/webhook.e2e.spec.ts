@@ -99,4 +99,43 @@ describe('Doctor service over HTTP', () => {
       (await request(app.getHttpServer()).get('/admin').auth('medecin', 'admin-password')).status,
     ).toBe(200);
   });
+
+  it('says under a simulated answer that the code decided, and why', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/admin/simulate')
+      .auth('medecin', 'admin-password')
+      .type('form')
+      .send({ from: '212699999999', fixture: '' });
+    expect(res.status).toBe(303);
+    const page = await request(app.getHttpServer()).get('/admin').auth('medecin', 'admin-password');
+    expect(page.text).toMatch(
+      /⚙️ Code seul, sans IA · \d+ ms · message d’un numéro non enregistré/,
+    );
+  });
+});
+
+describe('Admin page without login', () => {
+  const open = {
+    DOCTOR_STORAGE: 'memory',
+    WHATSAPP_APP_SECRET: 's',
+    WHATSAPP_VERIFY_TOKEN: 'v',
+    DOCTOR_PHONE_NUMBER_ID: '111',
+    ADMIN_WITHOUT_LOGIN: 'true',
+  };
+
+  it('opens for this computer in fake mode', async () => {
+    const local = await NestFactory.create(
+      AppModule.forRoot(loadConfig({ ...open, WHATSAPP_MODE: 'fake' })),
+      { logger: false },
+    );
+    await local.init();
+    expect((await request(local.getHttpServer()).get('/admin')).status).toBe(200);
+    await local.close();
+  });
+
+  it('refuses to start with the real WhatsApp', () => {
+    expect(() =>
+      loadConfig({ ...open, WHATSAPP_MODE: 'meta', WHATSAPP_ACCESS_TOKEN: 't' }),
+    ).toThrow('ADMIN_WITHOUT_LOGIN');
+  });
 });

@@ -60,7 +60,8 @@ PORT=3002 pnpm --filter @agents/doctor start   # http://localhost:3002/admin  (u
 En mode `fake`, chaque page d'administration affiche un simulateur. Il fait passer les messages par le même code qu'un vrai webhook WhatsApp, et rien ne part.
 
 - **PIOLET** : quatre boutons rejouent le parcours de l'énoncé, et un champ libre accepte du texte ou une note vocale (la note vocale demande `LLM_API_KEY`). Avec cette clé, trois notes vocales d'exemple rejouent aussi le parcours, de la demande à la commande. Ce sont des voix de synthèse ElevenLabs, enregistrées dans [`apps/piolet/fixtures/voice`](apps/piolet/fixtures/voice) : l'application n'appelle pas ElevenLabs. `pnpm --filter @agents/piolet voices:generate` les régénère (demande `ELEVENLABS_API_KEY`).
-- **Cabinet** : on choisit l'expéditeur et le PDF fourni à envoyer.
+  Sous chaque réponse simulée, une ligne indique qui a travaillé : l'IA (modèle, durée, outil choisi) ou le code seul.
+- **Cabinet** : on choisit l'expéditeur et le PDF fourni à envoyer. La ligne sous la réponse donne la durée et la décision du code (pas d'IA ici).
 
 **Images Docker** (testées : `/health` répond 200 et la page `/admin` s'affiche ; `prisma migrate deploy` tourne depuis l'image) :
 
@@ -126,7 +127,7 @@ Chaque app suit la même découpe :
 domain/          règles pures : catalogue et calcul, lecture des intentions, textes, contrôle des PDF
 application/     cas d'usage et ports (classes abstraites) : dépôt, client WhatsApp, LLM, transcription
 infrastructure/  Prisma (PostgreSQL) et mémoire, adaptateur OpenAI-compatible (Groq)
-presentation/    webhook Meta, page /admin (React rendu côté serveur, sans JavaScript client)
+presentation/    webhook Meta, page /admin (React rendu côté serveur ; seul script client : l'indicateur de saisie du simulateur)
 ```
 
 Les deux dépôts, mémoire et PostgreSQL, portent les mêmes garanties. En PostgreSQL, ces garanties reposent sur des clés uniques et des mises à jour conditionnelles.

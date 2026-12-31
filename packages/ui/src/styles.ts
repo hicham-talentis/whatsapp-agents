@@ -96,6 +96,15 @@ a:hover { color: var(--charcoal); }
 .bubble.in { align-self: flex-start; background: var(--white); box-shadow: 0 0 0 1px var(--hairline); }
 .bubble.out { align-self: flex-end; background: var(--obsidian); color: var(--white); }
 .bubble .meta { display: block; margin-top: 4px; font: 400 10px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; opacity: .6; }
+.bubble .note { display: block; margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(128,128,128,.4);
+  font: 400 12px/1.4 var(--mono); opacity: .85; }
+.typing i { display: inline-block; width: 5px; height: 5px; margin-left: 4px; border-radius: 50%; background: currentColor;
+  animation: typing 1s infinite ease-in-out; }
+.typing i:first-of-type { margin-left: 8px; }
+.typing i:nth-of-type(2) { animation-delay: .15s; }
+.typing i:nth-of-type(3) { animation-delay: .3s; }
+@keyframes typing { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .typing i { animation: none; } }
 .chat-empty { color: var(--stone); text-align: center; padding: 24px 0; }
 
 @media (max-width: 640px) {

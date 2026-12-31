@@ -1,4 +1,4 @@
-import { Badge, Card, DataTable, Field, PageShell, renderPage } from './index';
+import { Badge, Card, DataTable, Field, PageShell, renderPage, TypingIndicator } from './index';
 
 describe('ui', () => {
   it('renders a page and escapes data', () => {
@@ -21,5 +21,11 @@ describe('ui', () => {
     expect(html).toContain('&lt;b&gt;1&lt;/b&gt;');
     expect(html).not.toContain('<script>x');
     expect(html).toContain('badge badge-success');
+  });
+
+  it('keeps the typing label as data, never as script code', () => {
+    const html = renderPage(<TypingIndicator label={'"><script>x'} />);
+    expect(html).toContain('data-label="&quot;&gt;&lt;script&gt;x"');
+    expect(html.match(/<script/g)).toHaveLength(1);
   });
 });

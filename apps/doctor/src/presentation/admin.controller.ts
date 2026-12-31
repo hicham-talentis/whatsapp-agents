@@ -38,6 +38,9 @@ export const FIXTURES_DIR = join(__dirname, '../../fixtures');
 @Controller('admin')
 @UseGuards(AdminAuthGuard)
 export class AdminController {
+  /** Simulator only: how each answer was decided, by message id. In memory, as the fake outbox. */
+  private readonly notes = new Map<string, string>();
+
   constructor(
     private readonly admin: AdminUseCases,
     private readonly repo: DoctorRepository,
@@ -63,6 +66,7 @@ export class AdminController {
               outbox: fake.sent.slice(-8).map((m) => ({
                 id: m.id,
                 to: m.to,
+                note: this.notes.get(m.id),
                 text:
                   m.kind === 'text'
                     ? m.body
@@ -191,7 +195,12 @@ export class AdminController {
           payload = textWebhook({ from, phoneNumberId: settings.phoneNumberId, text: 'Bonjour' });
         }
         const [msg] = parseWebhook(payload).messages;
+        const before = fake.sent.length;
+        const started = performance.now();
         outcome = await this.handle.execute(msg!);
+        const ms = Math.round(performance.now() - started);
+        for (const m of fake.sent.slice(before))
+          this.notes.set(m.id, `⚙️ Code seul, sans IA · ${ms} ms · ${reasonLabel(outcome)}`);
       },
     );
   }

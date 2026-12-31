@@ -69,6 +69,15 @@ export abstract class PioletRepository {
   abstract recentOrders(limit: number): Promise<Order[]>;
 }
 
+/** What worked on one answer. Filled along the way, shown by the simulator; it decides nothing. */
+export interface Trace {
+  speechMs?: number;
+  /** Set only when the model's own answer was used. */
+  model?: { ms: number; tools: string[] };
+  /** The model was called and failed: the rule-based reader answered. */
+  modelFailed?: boolean;
+}
+
 export interface ToolCall {
   id: string;
   name: string;

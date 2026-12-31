@@ -3,7 +3,7 @@ import { maskPhone, type InboundMessage, type WhatsAppClient } from '@agents/wha
 import { isVagueYes, readCommitment } from '../domain/intents';
 import { confirmedText, lineErrorsText, quoteText, texts } from '../domain/messages';
 import { OrderAssistant } from './order-assistant';
-import { PioletRepository, SpeechToText } from './ports';
+import { PioletRepository, SpeechToText, type Trace } from './ports';
 
 export const WHATSAPP = Symbol('WHATSAPP');
 export const SETTINGS = Symbol('PIOLET_SETTINGS');
@@ -47,9 +47,10 @@ export class HandleCustomerMessage {
     @Optional() private readonly speech?: SpeechToText,
   ) {}
 
-  execute(msg: InboundMessage): Promise<Outcome> {
+  /** `trace`, when given, is filled with what worked on the answer. */
+  execute(msg: InboundMessage, trace: Trace = {}): Promise<Outcome> {
     const previous = this.queues.get(msg.from) ?? Promise.resolve();
-    const next = previous.catch(() => undefined).then(() => this.handle(msg));
+    const next = previous.catch(() => undefined).then(() => this.handle(msg, trace));
     this.queues.set(msg.from, next);
     void next
       .finally(() => {
@@ -59,7 +60,7 @@ export class HandleCustomerMessage {
     return next;
   }
 
-  private async handle(msg: InboundMessage): Promise<Outcome> {
+  private async handle(msg: InboundMessage, trace: Trace): Promise<Outcome> {
     if (!(await this.repo.recordInbound(msg.id, msg.from, msg.type))) return 'duplicate';
     if (msg.phoneNumberId !== this.settings.phoneNumberId) return 'wrong_number';
     await this.whatsapp
@@ -79,7 +80,9 @@ export class HandleCustomerMessage {
 
     let text = msg.type === 'text' || msg.type === 'interactive' ? msg.text?.trim() : undefined;
     if (msg.type === 'audio' && msg.media) {
+      const started = performance.now();
       text = await this.transcribe(msg.media.id);
+      if (text) trace.speechMs = Math.round(performance.now() - started);
       if (!text) {
         await say(texts.voiceFailed);
         return 'voice_failed';
@@ -114,7 +117,7 @@ export class HandleCustomerMessage {
       this.repo.catalog(),
       this.repo.activeQuote(conversation.id),
     ]);
-    const decision = await this.assistant.decide({ text, turns, catalog, active });
+    const decision = await this.assistant.decide({ text, turns, catalog, active }, trace);
     if (decision.kind === 'quote') {
       const validUntil = new Date(Date.now() + this.settings.quoteValidityHours * 3600_000);
       const { quote, superseded } = await this.repo.createQuote({

@@ -3,7 +3,14 @@ import { z } from 'zod';
 import { buildLines, m2, type Product, type QuoteLine } from '../domain/catalog';
 import { parseRequest } from '../domain/intents';
 import { lineErrorsText, texts, withoutPrices } from '../domain/messages';
-import { LanguageModel, type ChatMessage, type Quote, type ToolSpec, type Turn } from './ports';
+import {
+  LanguageModel,
+  type ChatMessage,
+  type Quote,
+  type ToolSpec,
+  type Trace,
+  type Turn,
+} from './ports';
 
 /** What the assistant decided. The use case carries it out; the assistant itself changes nothing. */
 export type Decision =
@@ -72,6 +79,7 @@ const TOOLS: ToolSpec[] = [
   },
 ];
 
+/** Rule 7: with a straight apostrophe the model writes \' in its arguments, invalid JSON that Groq rejects. */
 function systemPrompt(catalog: Product[], active: Quote | null): string {
   const rows = catalog
     .map((p) => `- ${p.ref} : ${p.name}, ${m2(p.areaM2)} par plaque, ${p.stock} en stock`)
@@ -92,7 +100,8 @@ Règles :
 3. Si le produit ou la quantité est ambigu (par exemple « plaques hydrofuges » sans préciser grand format ou compacte), appelle ask_customer avec une question courte. Ne devine pas.
 4. Si propose_quote répond que le stock manque, propose une alternative avec ask_customer (quantité disponible ou autre plaque).
 5. Tu ne peux ni confirmer ni annuler : pour commander, le client écrit « Je valide le devis N » ; pour annuler, « Annuler ».
-6. Pour le reste, appelle reply avec un message court. N’écris jamais de prix.`;
+6. Pour le reste, appelle reply avec un message court. N’écris jamais de prix. Tu ne connais que le catalogue ci-dessus : pour toute autre information (horaires, adresse, livraison, délais, paiement, remise, caractéristiques techniques), dis que tu ne l’as pas, sans rien supposer.
+7. Dans tes textes, l’apostrophe est toujours ’ (jamais ').`;
 }
 
 /** Any mention of euros or cents, in digits or in words: the model never states a price. */
@@ -115,16 +124,25 @@ export class OrderAssistant {
     return Boolean(this.model);
   }
 
-  async decide(input: {
-    text: string;
-    turns: Turn[];
-    catalog: Product[];
-    active: Quote | null;
-  }): Promise<Decision> {
+  async decide(
+    input: {
+      text: string;
+      turns: Turn[];
+      catalog: Product[];
+      active: Quote | null;
+    },
+    trace: Trace = {},
+  ): Promise<Decision> {
     if (!this.model) return this.withoutModel(input.text, input.catalog);
+    const started = performance.now();
+    const tools: string[] = [];
     try {
-      return await this.withModel(input);
+      const decision = await this.withModel(input, tools);
+      trace.model = { ms: Math.round(performance.now() - started), tools };
+      this.logger.log(`Model answered in ${trace.model.ms} ms (${tools.join(' → ') || 'text'})`);
+      return decision;
     } catch (err) {
+      trace.modelFailed = true;
       this.logger.warn(
         `Model unavailable, rule-based reader used: ${err instanceof Error ? err.message : String(err)}`,
       );
@@ -132,12 +150,15 @@ export class OrderAssistant {
     }
   }
 
-  private async withModel(input: {
-    text: string;
-    turns: Turn[];
-    catalog: Product[];
-    active: Quote | null;
-  }): Promise<Decision> {
+  private async withModel(
+    input: {
+      text: string;
+      turns: Turn[];
+      catalog: Product[];
+      active: Quote | null;
+    },
+    toolsUsed: string[],
+  ): Promise<Decision> {
     const messages: ChatMessage[] = [
       { role: 'system', content: systemPrompt(input.catalog, input.active) },
       ...input.turns.map((t): ChatMessage =>
@@ -157,6 +178,7 @@ export class OrderAssistant {
           ? { kind: 'message', text }
           : { kind: 'message', text: texts.help };
       }
+      toolsUsed.push(call.name);
       messages.push({
         role: 'assistant',
         content: res.content,

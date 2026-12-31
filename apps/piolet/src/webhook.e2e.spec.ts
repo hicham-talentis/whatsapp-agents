@@ -137,5 +137,34 @@ describe('Sample voice notes in the simulator', () => {
     expect(speech.received.map((r) => r.mimeType)).toEqual(VOICE_NOTES.map(() => 'audio/ogg'));
     expect(whatsapp.texts().at(-1)).toMatch(/^Votre commande est confirmée !/);
     expect(await repo.recentOrders(5)).toHaveLength(1);
+    // One line per simulated journey step says who answered: here, never the model.
+    const page = await get('/admin?phone=212600000002');
+    expect(page.text.match(/🎙️ Transcription [\d,]+ s · ⚙️ Code seul, sans IA/g)).toHaveLength(3);
+  });
+});
+
+describe('Admin page without login', () => {
+  const open = {
+    PIOLET_STORAGE: 'memory',
+    WHATSAPP_APP_SECRET: 's',
+    WHATSAPP_VERIFY_TOKEN: 'v',
+    PIOLET_PHONE_NUMBER_ID: '111',
+    ADMIN_WITHOUT_LOGIN: 'true',
+  };
+
+  it('opens for this computer in fake mode', async () => {
+    const local = await NestFactory.create(
+      AppModule.forRoot(loadConfig({ ...open, WHATSAPP_MODE: 'fake' })),
+      { logger: false },
+    );
+    await local.init();
+    expect((await request(local.getHttpServer()).get('/admin')).status).toBe(200);
+    await local.close();
+  });
+
+  it('refuses to start with the real WhatsApp', () => {
+    expect(() =>
+      loadConfig({ ...open, WHATSAPP_MODE: 'meta', WHATSAPP_ACCESS_TOKEN: 't' }),
+    ).toThrow('ADMIN_WITHOUT_LOGIN');
   });
 });

@@ -32,12 +32,19 @@ import {
   WHATSAPP,
   type PioletSettings,
 } from '../application/handle-message.use-case';
-import { LanguageModel, PioletRepository, SpeechToText } from '../application/ports';
+import {
+  LanguageModel,
+  PioletRepository,
+  SpeechToText,
+  type Trace,
+  type Turn,
+} from '../application/ports';
 import { INITIAL_CATALOG } from '../domain/catalog';
 import { VOICE_NOTES } from '../domain/voice-notes';
 import { CONFIG, type Config } from '../config';
 import { AdminAuthGuard } from './admin-auth.guard';
 import { adminPage } from './views/admin.page';
+import { traceLabel } from './views/trace-label';
 
 const DEFAULT_PHONE = '212600000001';
 
@@ -52,6 +59,9 @@ async function voiceNote(id: string): Promise<Buffer> {
 @Controller('admin')
 @UseGuards(AdminAuthGuard)
 export class AdminController {
+  /** Simulator only: who answered, by turn. In memory and bounded, it is a demo aid. */
+  private readonly notes = new Map<string, string>();
+
   constructor(
     private readonly repo: PioletRepository,
     private readonly handle: HandleCustomerMessage,
@@ -61,6 +71,18 @@ export class AdminController {
     @Optional() private readonly model?: LanguageModel,
     @Optional() private readonly speech?: SpeechToText,
   ) {}
+
+  private noteKey(phone: string, turn: Turn) {
+    return `${phone}|${turn.at.getTime()}|${turn.text}`;
+  }
+
+  private async note(phone: string, trace: Trace) {
+    const { id } = await this.repo.conversationFor(phone);
+    const answer = (await this.repo.recentTurns(id, 1)).at(-1);
+    if (answer?.role !== 'assistant') return;
+    this.notes.set(this.noteKey(phone, answer), traceLabel(trace, this.config.LLM_MODEL));
+    if (this.notes.size > 500) this.notes.delete(this.notes.keys().next().value!);
+  }
 
   private get fake() {
     return this.whatsapp instanceof FakeWhatsAppClient ? this.whatsapp : null;
@@ -78,9 +100,11 @@ export class AdminController {
     let simulator = null;
     if (this.fake) {
       const conversation = await this.repo.conversationFor(phone);
+      const turns = await this.repo.recentTurns(conversation.id, 40);
       simulator = {
         phone,
-        turns: await this.repo.recentTurns(conversation.id, 40),
+        turns,
+        notes: turns.map((t) => this.notes.get(this.noteKey(phone, t))),
         voice: Boolean(this.speech),
       };
     }
@@ -156,7 +180,9 @@ export class AdminController {
       return back(`&error=${encodeURIComponent('Écrivez un message ou joignez une note vocale.')}`);
     }
     const [msg] = parseWebhook(payload).messages;
-    await this.handle.execute(msg!);
+    const trace: Trace = {};
+    await this.handle.execute(msg!, trace);
+    await this.note(phone, trace);
     return back();
   }
 }
